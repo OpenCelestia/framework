@@ -1,0 +1,47 @@
+import os
+import copy
+
+BIN_DIR = os.environ['BIN_DIR'];
+LIB_DIR = os.environ['LIB_DIR'];
+LCD_DEVICES = os.environ['LCD_DEVICES']
+CONFIG_OS_NAME = os.environ.get('CONFIG_OS_NAME')
+
+env = DefaultEnvironment().Clone()
+SOURCES = [
+  'input_thread/input_dispatcher.c', 
+  'lcd_linux/lcd_linux_fb.c', 
+  'lcd_linux/lcd_mem_others.c' ,
+  'main_loop_linux.c' ]
+
+if CONFIG_OS_NAME =='linux' :
+    SOURCES = ['input_thread/mouse_thread.c'] + SOURCES;
+    SOURCES = ['input_thread/input_thread.c'] + SOURCES;
+    SOURCES = ['lcd_linux/lcd_linux_drm.c'] + SOURCES;
+    SOURCES = ['lcd_linux/lcd_linux_egl.c'] + SOURCES;
+else :
+    SOURCES = ['input_thread/ts_input_thread.c'] + SOURCES;
+
+if os.environ['TSLIB_LIB_DIR']:
+  SOURCES = ['input_thread/tslib_thread.c'] + SOURCES;
+
+if LCD_DEVICES =='egl_for_fsl' :
+  SOURCES = Glob('egl_devices/fsl/*.c') + SOURCES;
+elif LCD_DEVICES =='egl_for_x11' :
+  SOURCES = Glob('egl_devices/x11/*.c') + SOURCES;
+elif LCD_DEVICES =='egl_for_gbm' :
+  SOURCES = Glob('egl_devices/gbm/*.c') + SOURCES;
+
+SOURCES = SOURCES + Glob('platforms/pc/*.c') + Glob('anyka/*.c')
+
+env.Library(os.path.join(LIB_DIR, 'awtk_linux_fb'), SOURCES)
+
+env['LIBS'] = ['awtk_linux_fb'] + env['LIBS']
+
+"""
+env.Program(os.path.join(BIN_DIR, 'mouse_test'), ["test/mouse_thread_test.c"])
+env.Program(os.path.join(BIN_DIR, 'input_test'), ["test/input_thread_test.c"])
+env.Program(os.path.join(BIN_DIR, 'fb_test'), ["test/fb_test.c"])
+
+if os.environ['TSLIB_LIB_DIR']:
+  env.Program(os.path.join(BIN_DIR, 'tslib_test'), ["test/tslib_thread_test.c"])
+"""

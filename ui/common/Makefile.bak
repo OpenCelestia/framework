@@ -1,0 +1,91 @@
+#
+# Makefile for anyka 
+# Nov. 2023
+#
+
+include $(COMPILATION_RULES)
+
+INSTALL_PATH = $(FRAMEWORK_INSTALL_PATH)
+
+PROJ = common
+
+
+MODULE_ROOT ?= $(shell pwd)
+
+
+SRC_DIR = $(shell find $(MODULE_ROOT) -maxdepth 3 -type d)
+
+BUILD_DIR := $(MODULE_ROOT)/build
+
+
+CSRCS = $(foreach d, $(SRC_DIR), $(wildcard $d/*.c))
+CXXSRCS = $(foreach d, $(SRC_DIR), $(wildcard $d/*.cpp))
+
+OBJS = $(patsubst %.c, %.o, $(CSRCS))
+OBJS += $(patsubst %.cpp, %.o, $(CXXSRCS))
+
+STATIC_LIB := lib$(PROJ).a
+
+TARGET := $(BUILD_DIR)/$(STATIC_LIB)
+
+
+INCLUDE += -I$(MODULE_ROOT)/include
+
+PLATFORM_INCLUDE := $(PLATFORM_PATH)/platform/include
+INCLUDE += -I$(PLATFORM_INCLUDE)
+
+INCLUDE += -I$(PROJECT_PATH)/include
+
+HARDWARE_INCLUDE := $(HARDWARE_INSTALL_PATH)/include
+INCLUDE += -I$(HARDWARE_INCLUDE)
+
+ifeq ($(CONFIG_OS_NAME), alios)
+INCLUDE += -I$(PLATFORM_INCLUDE)/alios/internal/
+INCLUDE += -I$(PLATFORM_INCLUDE)/alios/external/
+INCLUDE += -I$(PLATFORM_INCLUDE)/alios/external/aos
+INCLUDE += -I$(PLATFORM_INCLUDE)/alios/external/linux
+endif
+
+# related to project
+INCLUDE += -I$(PROJECT_PATH)/include
+
+FRAMEWORK_COMMON_PATH := $(FRAMEWORK_PATH)/common
+INCLUDE += -I$(FRAMEWORK_COMMON_PATH)/include
+
+CFLAGS += -Werror
+
+ifeq ($(CONFIG_OS_NAME), linux)
+CFLAGS += -DOS_NAME_LINUX
+endif
+
+CFLAGS += -D$(CONFIG_PLATFORM)
+
+$(shell mkdir -p $(BUILD_DIR))
+	
+##build rule
+.PHONY: all target install clean
+
+all: target install
+
+target: $(TARGET)
+$(TARGET): $(OBJS)
+	$(AR) -rsv $(TARGET) $(OBJS)
+
+install: $(TARGET)
+
+	mkdir -p $(INSTALL_PATH)/$(PROJ)/lib
+	mkdir -p $(INSTALL_PATH)/$(PROJ)/temp
+
+	cp -f $(TARGET) $(INSTALL_PATH)/$(PROJ)/lib
+
+	find $(SRC_DIR) -type d -name "include" | xargs -i cp -rf --parent {} $(INSTALL_PATH)/$(PROJ)/temp
+
+	rm -rf $(INSTALL_PATH)/$(PROJ)/include
+	mkdir -p $(INSTALL_PATH)/$(PROJ)/include
+
+	mv $(INSTALL_PATH)/$(PROJ)/temp$(MODULE_ROOT)/include/* $(INSTALL_PATH)/$(PROJ)/include
+	rm -rf $(INSTALL_PATH)/$(PROJ)/temp
+
+clean:
+	$(RM) $(TARGET)
+	$(RM) $(OBJS)

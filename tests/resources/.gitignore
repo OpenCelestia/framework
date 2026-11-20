@@ -1,0 +1,33 @@
+# Ignore downloaded resource files (keep directory structure)
+# 忽略下载的资源文件（保留目录结构）
+
+# Audio files
+audio/*.mp3
+audio/*.wav
+audio/*.ogg
+audio/*.aac
+audio/*.flac
+
+# Video files
+video/*.mp4
+video/*.avi
+video/*.mkv
+video/*.mov
+video/*.h264
+video/*.h265
+
+# Image files
+images/*.jpg
+images/*.jpeg
+images/*.png
+images/*.bmp
+images/*.gif
+images/*.webp
+
+# Keep .gitkeep files
+!**/.gitkeep
+
+# Keep scripts and documentation
+!download_resources.sh
+!README.md
+!*.ini
