@@ -884,6 +884,43 @@ static int audio_ops_get_max_amplitude(int dev, int *amplitude)
     return MULTIMEDIA_ERROR_OPERATION_FAILED;  // Use OPERATION_FAILED instead of NOT_IMPLEMENTED for consistency
 }
 
+static int audio_ops_pcm_out_open(const media_pcm_out_config_t *config)
+{
+    audio_manager_api_t *audio_mgr = multimedia_get_audio_manager();
+    if (!audio_mgr) return MULTIMEDIA_ERROR_INVALID_STATE;
+    if (audio_mgr->pcm_out_open)
+        return audio_mgr->pcm_out_open(config);
+    return MULTIMEDIA_ERROR_NOT_SUPPORTED;
+}
+
+static int audio_ops_pcm_out_write(const void *data, uint32_t len,
+                                   int32_t timeout_ms, int32_t *sent_bytes)
+{
+    audio_manager_api_t *audio_mgr = multimedia_get_audio_manager();
+    if (!audio_mgr) return MULTIMEDIA_ERROR_INVALID_STATE;
+    if (audio_mgr->pcm_out_write)
+        return audio_mgr->pcm_out_write(data, len, timeout_ms, sent_bytes);
+    return MULTIMEDIA_ERROR_NOT_SUPPORTED;
+}
+
+static int audio_ops_pcm_out_query(uint32_t *inflight_bytes)
+{
+    audio_manager_api_t *audio_mgr = multimedia_get_audio_manager();
+    if (!audio_mgr) return MULTIMEDIA_ERROR_INVALID_STATE;
+    if (audio_mgr->pcm_out_query)
+        return audio_mgr->pcm_out_query(inflight_bytes);
+    return MULTIMEDIA_ERROR_NOT_SUPPORTED;
+}
+
+static int audio_ops_pcm_out_close(void)
+{
+    audio_manager_api_t *audio_mgr = multimedia_get_audio_manager();
+    if (!audio_mgr) return MULTIMEDIA_ERROR_INVALID_STATE;
+    if (audio_mgr->pcm_out_close)
+        return audio_mgr->pcm_out_close();
+    return MULTIMEDIA_ERROR_NOT_SUPPORTED;
+}
+
 static audio_ops_t g_audio_ops = {
     .audio_src_enum = audio_ops_audio_src_enum,
     .stream_get_configs = audio_ops_stream_get_configs,
@@ -911,6 +948,10 @@ static audio_ops_t g_audio_ops = {
     .set_echo_param = audio_ops_set_echo_param,
     .get_echo_param = audio_ops_get_echo_param,
     .reset_idle = audio_ops_reset_idle,
+    .pcm_out_open = audio_ops_pcm_out_open,
+    .pcm_out_write = audio_ops_pcm_out_write,
+    .pcm_out_query = audio_ops_pcm_out_query,
+    .pcm_out_close = audio_ops_pcm_out_close,
     .reserved = {NULL, NULL},
 };
 

@@ -209,23 +209,62 @@ static int check_bitmap(bitmap_info_t *bitmap, const char *function, int line)
  * @return  int
  * @retval  GUI_OK: success; GUI_ERROR_*: failed.
 */
+static int bitmap_copy_cpu(bitmap_info_t *in, bitmap_info_t *out)
+{
+    float bpp;
+    int y;
+    uint8_t *src;
+    uint8_t *dst;
+    uint32_t row_bytes;
+    uint32_t src_stride;
+    uint32_t dst_stride;
+
+    if (!in || !out || !in->vaddr || !out->vaddr)
+        return GUI_ERROR_INVALID_PARAM;
+    if (in->format != out->format)
+        return GUI_ERROR_OPERATION_FAILED;
+    if (in->rect.width != out->rect.width || in->rect.height != out->rect.height)
+        return GUI_ERROR_OPERATION_FAILED;
+
+    bpp = bytes_per_pixel(in->format);
+    if (bpp < 1.0f || bpp > 4.0f)
+        return GUI_ERROR_OPERATION_FAILED;
+
+    row_bytes = (uint32_t)(in->rect.width * bpp);
+    src_stride = (uint32_t)(in->u32Width * bpp);
+    dst_stride = (uint32_t)(out->u32Width * bpp);
+    src = (uint8_t *)in->vaddr + in->rect.y * src_stride +
+          (uint32_t)(in->rect.x * bpp);
+    dst = (uint8_t *)out->vaddr + out->rect.y * dst_stride +
+          (uint32_t)(out->rect.x * bpp);
+
+    for (y = 0; y < (int)in->rect.height; y++) {
+        memcpy(dst, src, row_bytes);
+        src += src_stride;
+        dst += dst_stride;
+    }
+    return GUI_OK;
+}
+
 int bitmap_copy(bitmap_info_t *pInputBitmap, bitmap_info_t *pOutputBitmap)
 {
     int ret = GUI_ERROR_OPERATION_FAILED;
 
+    if (check_bitmap(pInputBitmap, __FUNCTION__, __LINE__) != 0)
+        return GUI_ERROR_INVALID_PARAM;
+    if (check_bitmap(pOutputBitmap, __FUNCTION__, __LINE__) != 0)
+        return GUI_ERROR_INVALID_PARAM;
+
     struct gpu_device *gpu = (struct gpu_device *)device;
     if ((NULL != device) && (NULL != gpu->image_copy))
     {
-        if (check_bitmap(pInputBitmap, __FUNCTION__, __LINE__) != 0)
-            return GUI_ERROR_INVALID_PARAM;
-
-        if (check_bitmap(pOutputBitmap, __FUNCTION__, __LINE__) != 0)
-            return GUI_ERROR_INVALID_PARAM;
-
         ret = gpu->image_copy(gpu, (struct image_desc *)pInputBitmap, (struct image_desc *)pOutputBitmap);
+        if (ret == 0)
+            return GUI_OK;
     }
 
-    return ret;
+    /* IPU dead / circuit open: keep launcher responsive with CPU blit. */
+    return bitmap_copy_cpu(pInputBitmap, pOutputBitmap);
 }
 
 /**
@@ -352,20 +391,70 @@ int bitmap_blend_colorkey(bitmap_info_t *pInputBitmap, bitmap_info_t *pOutputBit
  * @return  int
  * @retval  GUI_OK: success; GUI_ERROR_*: failed.
 */
+static int bitmap_fill_cpu(bitmap_info_t *out, uint32_t color)
+{
+    float bpp;
+    int x, y;
+    uint8_t *row;
+    uint8_t *p;
+    uint32_t stride;
+    uint8_t r, g, b, a;
+
+    if (!out || !out->vaddr)
+        return GUI_ERROR_INVALID_PARAM;
+
+    bpp = bytes_per_pixel(out->format);
+    if (bpp != 3.0f && bpp != 4.0f)
+        return GUI_ERROR_OPERATION_FAILED;
+
+    a = (uint8_t)((color >> 24) & 0xff);
+    r = (uint8_t)((color >> 16) & 0xff);
+    g = (uint8_t)((color >> 8) & 0xff);
+    b = (uint8_t)(color & 0xff);
+    stride = (uint32_t)(out->u32Width * bpp);
+    row = (uint8_t *)out->vaddr + out->rect.y * stride +
+          (uint32_t)(out->rect.x * bpp);
+
+    for (y = 0; y < (int)out->rect.height; y++) {
+        p = row;
+        for (x = 0; x < (int)out->rect.width; x++) {
+            if (out->format == SYSTEM_PIXEL_FORMAT_BGR24) {
+                p[0] = b; p[1] = g; p[2] = r;
+                p += 3;
+            } else if (out->format == SYSTEM_PIXEL_FORMAT_RGB24) {
+                p[0] = r; p[1] = g; p[2] = b;
+                p += 3;
+            } else if (out->format == SYSTEM_PIXEL_FORMAT_ARGB32) {
+                p[0] = a; p[1] = r; p[2] = g; p[3] = b;
+                p += 4;
+            } else if (out->format == SYSTEM_PIXEL_FORMAT_RGBA32) {
+                p[0] = r; p[1] = g; p[2] = b; p[3] = a;
+                p += 4;
+            } else {
+                return GUI_ERROR_OPERATION_FAILED;
+            }
+        }
+        row += stride;
+    }
+    return GUI_OK;
+}
+
 int bitmap_fill(bitmap_info_t *pOutputBitmap, uint32_t color)
 {
     int ret = GUI_ERROR_OPERATION_FAILED;
 
+    if (check_bitmap(pOutputBitmap, __FUNCTION__, __LINE__) != 0)
+        return GUI_ERROR_INVALID_PARAM;
+
     struct gpu_device *gpu = (struct gpu_device *)device;
     if ((NULL != device) && (NULL != gpu->image_fill))
     {
-        if (check_bitmap(pOutputBitmap, __FUNCTION__, __LINE__) != 0)
-            return GUI_ERROR_INVALID_PARAM;
-
         ret = gpu->image_fill(gpu, (struct image_desc *)pOutputBitmap, color);
+        if (ret == 0)
+            return GUI_OK;
     }
 
-    return ret;
+    return bitmap_fill_cpu(pOutputBitmap, color);
 }
 
 /**

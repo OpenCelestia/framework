@@ -96,6 +96,13 @@ typedef struct {
 
     /** Close AO/AI and clear talk AEC — leave audio as at process idle. */
     int (*reset_idle)(void);
+
+    /* Raw PCM output (low-latency direct path), see multimedia.h audio_ops_t. */
+    int (*pcm_out_open)(const media_pcm_out_config_t *config);
+    int (*pcm_out_write)(const void *data, uint32_t len, int32_t timeout_ms,
+                         int32_t *sent_bytes);
+    int (*pcm_out_query)(uint32_t *inflight_bytes);
+    int (*pcm_out_close)(void);
 } audio_manager_api_t;
 
 /* ============================================================================

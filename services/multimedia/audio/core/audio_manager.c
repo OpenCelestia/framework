@@ -20,6 +20,7 @@
 #include "audio_service.h"
 #include "audio_config.h"
 #include "audio_track.h"
+#include "pcm_out_track.h"
 #include "audio_broadcast.h"
 #include "system_config.h"
 #include "multimedia.h"
@@ -236,6 +237,10 @@ static audio_manager_api_t g_audio_api = {
     .get_echo_param = audio_service_get_echo_param,
     .get_max_amplitude = audio_service_get_max_amplitude,
     .reset_idle = audio_service_reset_idle,
+    .pcm_out_open = audio_pcm_out_open,
+    .pcm_out_write = audio_pcm_out_write,
+    .pcm_out_query = audio_pcm_out_query,
+    .pcm_out_close = audio_pcm_out_close,
 };
 
 /**

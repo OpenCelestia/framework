@@ -20,6 +20,9 @@
 #include "system_pixel_format.h"
 #include "bitmap.h"
 
+#define LOG_TAG "LV_DRAW_FILL_ANYKA"
+#include "log.h"
+
 #include "lv_port_utils.h"
 
 #if ((LVGL_VERSION_MAJOR == 9) && (LVGL_VERSION_MINOR >= 2))
@@ -224,6 +227,29 @@ static int32_t lv_draw_fill_radius(lv_draw_unit_t * draw_unit, const lv_draw_fil
     init_dot_point_and_mask_area(coords, blend_area, dot_point, mask_area, radius);
 
     int i = 0;
+    /* Clamp the four corner rectangles into the layer buffer: they are built
+     * from the raw task coords which may be partially off-layer (objects
+     * translated/scrolled past the screen edge), while the mask walkers read
+     * these rectangles pixel by pixel -- an unclamped corner reads outside
+     * the draw buffer and faults. */
+    for (i=0; i < MASK_AREA_NUM; i++)
+    {
+        lv_area_t inter;
+        if (!lv_area_intersect(&inter, &mask_area[i], &(layer->buf_area))) {
+            dot_point[i].x = -1;    /* corner fully off layer: skip mask */
+            continue;
+        }
+        if (!lv_area_is_equal(&inter, &mask_area[i])) {
+            static uint32_t s_mask_clamp_warn;
+            if (s_mask_clamp_warn++ < 20)
+                log_warn("fill radius mask clamped: coords=(%d,%d,%d,%d) buf=(%d,%d,%d,%d)",
+                         coords->x1, coords->y1, coords->x2, coords->y2,
+                         layer->buf_area.x1, layer->buf_area.y1,
+                         layer->buf_area.x2, layer->buf_area.y2);
+        }
+        lv_area_copy(&mask_area[i], &inter);
+    }
+
     for (i=0; i < MASK_AREA_NUM; i++)
     {
         lv_area_t clipped;

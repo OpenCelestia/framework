@@ -1,5 +1,3 @@
-<p align="right"><a href="README.en.md">English</a> | <b>中文</b></p>
-
 # Celestia · framework
 
 Celestia 中间件框架层，向上支撑 [`application`](https://github.com/OpenCelestia/application)，向下封装 [`hardware`](https://github.com/OpenCelestia/hardware) 与 [`core`](https://github.com/OpenCelestia/core)。

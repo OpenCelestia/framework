@@ -1279,14 +1279,14 @@ int audio_service_play_notice(int dev, const char *file_path)
 		log_error("Failed to open audio output for notice %s", file_path);
 		return MULTIMEDIA_ERROR_NOT_INIT;
 	}
-	
-	// Play notice file using audio_track_play_file
+
+	/* Path stays V1.04: /usr/tips/*.wav (SD content bind-mounted over placeholders). */
 	int ret = audio_track_play_file(track, file_path);
 	if (ret != 0) {
 		log_error("Failed to play notice file %s on dev %d: %d", file_path, dev, ret);
 		return MULTIMEDIA_ERROR_OPERATION_FAILED;
 	}
-	
+
 	log_debug("Notice file played: %s on dev %d", file_path, dev);
 	return MULTIMEDIA_OK;
 }

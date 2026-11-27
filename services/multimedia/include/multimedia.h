@@ -954,6 +954,17 @@ typedef struct {
 } media_audio_stream_info_t;
 
 /**
+ * @brief Raw PCM output session configuration.
+ * @details Used by the low-latency direct playback path (e.g. game audio).
+ */
+typedef struct {
+    int sample_rate;                    /**< Samples per second (e.g. 48000) */
+    int channels;                       /**< 1 = mono, 2 = stereo */
+    int bits_per_sample;                /**< Only 16 is supported by the AO HAL */
+    int volume_pct;                     /**< Output volume 0-100 applied at open */
+} media_pcm_out_config_t;
+
+/**
  * @brief Audio operations structure.
  * @details Provides direct access to audio streams for advanced use cases.
  * @note Configuration is loaded automatically via policy during recorder/player prepare.
@@ -1051,6 +1062,50 @@ typedef struct {
      *       Call after transports have unregistered audio clients.
      */
     int (*reset_idle)(void);
+
+    /* Raw PCM output (low-latency direct path) */
+    /**
+     * @brief Open a raw PCM output session (low-latency direct playback).
+     * @details Takes exclusive ownership of the speaker output: any idle
+     *          output track left by talk/notice playback is closed first,
+     *          and the stream is opened in NORMAL mode (no talk LoadConf).
+     * @param config Stream configuration; NULL is invalid.
+     * @return 0 on success, negative error code on failure.
+     * @note Appended at end to avoid shifting existing ops ABI.
+     */
+    int (*pcm_out_open)(const media_pcm_out_config_t *config);
+    /**
+     * @brief Push PCM bytes into the raw output session (blocking).
+     * @details Chunks internally into AO-safe writes and blocks up to
+     *          @p timeout_ms for the device to accept data.
+     * @param data PCM bytes (16-bit samples, frame-aligned).
+     * @param len Byte count (must be even).
+     * @param timeout_ms Overall wait budget in milliseconds.
+     * @param sent_bytes Output parameter for bytes actually accepted
+     *                    (may be less than @p len on timeout); may be NULL.
+     * @return 0 when all bytes were accepted, negative error code when
+     *         nothing or only part was accepted within the budget.
+     * @note Appended at end to avoid shifting existing ops ABI.
+     */
+    int (*pcm_out_write)(const void *data, uint32_t len, int32_t timeout_ms,
+                         int32_t *sent_bytes);
+    /**
+     * @brief Query bytes still buffered in the output pipeline.
+     * @details Best effort; the underlying HAL may not expose a water level,
+     *          in which case NOT_SUPPORTED is returned.
+     * @param inflight_bytes Output parameter for the buffered byte count.
+     * @return 0 on success, negative error code when unsupported/failed.
+     * @note Appended at end to avoid shifting existing ops ABI.
+     */
+    int (*pcm_out_query)(uint32_t *inflight_bytes);
+    /**
+     * @brief Close the raw PCM output session.
+     * @details Idempotent; leaves the speaker closed (later talk/notice
+     *          paths reopen their streams on demand).
+     * @return 0 on success, negative error code on failure.
+     * @note Appended at end to avoid shifting existing ops ABI.
+     */
+    int (*pcm_out_close)(void);
 
     void *reserved[2];
 } audio_ops_t;
